@@ -76,13 +76,13 @@ private val options = listOf(
     o("Rastreo del sistema", "Graba la actividad del sistema para analizar el rendimiento."),
 
     h("Depuración"),
-    o("Depuración USB", "Permite controlar el teléfono desde un PC. Apagarla puede cortar Shizuku."),
-    o("Depuración inalámbrica", "ADB por Wi-Fi. Apagarla puede cortar Shizuku."),
+    g("Depuración USB", "adb_enabled", "Permite controlar el teléfono desde un PC. Apagarla puede cortar Shizuku."),
+    g("Depuración inalámbrica", "adb_wifi_enabled", "ADB por Wi-Fi. Apagarla puede cortar Shizuku."),
     o("Revocar autorizaciones USB", "Olvida los ordenadores autorizados."),
     g("No caducar autorizaciones ADB", "adb_allowed_connection_time", "Los PC autorizados no caducan. Menos seguro.", def = "604800000", on = "0", off = "604800000"),
-    o("Atajo de informe de errores", "Añade el informe de errores al menú de apagado."),
+    Opt("Atajo de informe de errores", "Añade el informe de errores al menú de apagado.", "secure", "bugreport_in_power_menu"),
     o("App de ubicación simulada", "Permite que una app falsifique el GPS para pruebas."),
-    o("Inspección de atributos de vista", "Deja que herramientas lean las propiedades de la interfaz."),
+    g("Inspección de atributos de vista", "debug_view_attributes", "Deja que herramientas lean las propiedades de la interfaz."),
     o("App a depurar y esperar depurador", "Elige una app para depurarla desde que arranca."),
     g("Verificar apps por ADB", "verifier_verify_adb_installs", "Analiza las apps instaladas desde el PC.", def = "1"),
     c("Búfer del registro", "prop", "persist.logd.size", "Tamaño de los registros. Más tamaño usa más RAM.", "",
@@ -137,7 +137,7 @@ private val options = listOf(
     Opt("Desactivar audio USB automático", "No envía el sonido a dispositivos USB.", "secure", "usb_audio_automatic_routing_disabled"),
 
     h("Apps y multimedia"),
-    o("Modo estricto visual", "La pantalla parpadea si una app bloquea su hilo principal."),
+    p("Modo estricto visual", "persist.sys.strictmode.visual", "La pantalla parpadea si una app bloquea su hilo principal.", on = "1", off = "0"),
     g("Forzar actividades redimensionables", "force_resizable_activities", "Permite redimensionar cualquier app. Puede requerir reinicio."),
     g("Ventanas de formato libre", "enable_freeform_support", "Ventanas flotantes redimensionables. Requiere reinicio."),
     g("Modo escritorio externo", "force_desktop_mode_on_external_displays", "Escritorio en monitores conectados."),
@@ -181,6 +181,7 @@ fun MoreDeveloperOptions(hasPrivilege: Boolean) {
     var error by remember { mutableStateOf<String?>(null) }
     var help by remember { mutableStateOf<Opt?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var confirmOff by remember { mutableStateOf<Opt?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun refresh(opt: Opt) {
@@ -230,7 +231,10 @@ fun MoreDeveloperOptions(hasPrivilege: Boolean) {
                     LabelledSwitch(
                         label = opt.label,
                         checked = current != null && current != opt.off,
-                        onCheckedChange = { set(opt, if (it) opt.on else opt.off) },
+                        onCheckedChange = {
+                            if (!it && opt.key.startsWith("adb_") && opt.key.endsWith("enabled")) confirmOff = opt
+                            else set(opt, if (it) opt.on else opt.off)
+                        },
                         enabled = hasPrivilege && current != null && !busy
                     )
                 }
@@ -250,6 +254,15 @@ fun MoreDeveloperOptions(hasPrivilege: Boolean) {
         }
     }
 
+    confirmOff?.let { opt ->
+        AlertDialog(
+            onDismissRequest = { confirmOff = null },
+            title = { Text("¿Apagar ${opt.label}?") },
+            text = { Text("Shizuku puede detenerse y los interruptores dejarán de funcionar hasta que lo inicies otra vez.") },
+            confirmButton = { TextButton(onClick = { confirmOff = null; set(opt, opt.off) }) { Text("Apagar") } },
+            dismissButton = { TextButton(onClick = { confirmOff = null }) { Text("Cancelar") } }
+        )
+    }
     help?.let {
         AlertDialog(
             onDismissRequest = { help = null },
