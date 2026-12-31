@@ -1,0 +1,21 @@
+name: APK
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Firebase de relleno (sin analítica)
+        run: |
+          echo '{"project_info":{"project_number":"1","project_id":"local"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.catsmoker.app"}},"api_key":[{"current_key":"AIzaSyA00000000000000000000000000000000"}]}],"configuration_version":"1"}' > app/google-services.json
+      - name: Conectar las opciones nuevas
+        run: |
+          F=app/src/main/java/com/catsmoker/app/screens/gaming/GamingToolsScreen.kt
+          sed -i '/^ \{24\}onOpenDeveloperOptions = onOpenDeveloperOptions$/{n;a\                    com.catsmoker.app.screens.gaming.graphics.MoreDeveloperOptions(hasPrivilege)
+          }' $F
+          grep -q 'MoreDeveloperOptions(hasPrivilege)' $F
+      - run: bash ./gradlew assembleFullDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: app/build/outputs/apk/full/debug/*.apk }
